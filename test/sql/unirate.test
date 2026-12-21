@@ -1,0 +1,55 @@
+# name: test/sql/unirate.test
+# description: test the unirate extension
+# group: [sql]
+
+statement error
+SELECT unirate_minor_units('JPY');
+----
+Catalog Error: Scalar Function with name unirate_minor_units does not exist!
+
+require unirate
+
+query IIII
+SELECT unirate_minor_units('JPY'), unirate_minor_units('usd'), unirate_minor_units('KWD'), unirate_minor_units('BTC');
+----
+0	2	3	2
+
+query III
+SELECT unirate_round_money(1234.5678, 'JPY'), unirate_round_money(2.675, 'EUR'), unirate_round_money(1.23456, 'BHD');
+----
+1235.0	2.68	1.235
+
+query I
+SELECT unirate_round_money(-2.5, 'JPY');
+----
+-3.0
+
+query II
+SELECT unirate_convert(10, 156.25, 'JPY'), unirate_convert(100, 0.92345, 'EUR');
+----
+1563.0	92.35
+
+query IIII
+SELECT unirate_vat_rate('DE'), unirate_vat_rate('gr'), unirate_vat_rate('FI'), unirate_vat_rate('US') IS NULL;
+----
+19.0	24.0	25.5	true
+
+query I
+SELECT unirate_rates_url('usd', 'k&y z');
+----
+https://api.unirateapi.com/api/rates?from=USD&format=csv&api_key=k%26y%20z
+
+statement error
+SELECT unirate_rates_url('U$D', 'key');
+----
+Invalid Input Error: unirate_rates_url: invalid currency code 'U$D'
+
+query I
+SELECT unirate_minor_units(NULL) IS NULL;
+----
+true
+
+query I
+SELECT count(*) FROM (VALUES ('JPY'), ('EUR'), ('KWD')) t(c) WHERE unirate_minor_units(c) <> 2;
+----
+2
