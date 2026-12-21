@@ -7,6 +7,7 @@
 #include "duckdb/common/vector_operations/unary_executor.hpp"
 #include "duckdb/common/vector_operations/binary_executor.hpp"
 #include "duckdb/common/vector_operations/ternary_executor.hpp"
+#include "duckdb/common/optional.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -121,22 +122,20 @@ void ConvertFun(DataChunk &args, ExpressionState &state, Vector &result) {
 }
 
 void VatRateFun(DataChunk &args, ExpressionState &state, Vector &result) {
-	UnaryExecutor::ExecuteWithNulls<string_t, double>(
-	    args.data[0], result, args.size(), [&](string_t country, ValidityMask &mask, idx_t idx) {
-		    std::string c = Upper(country);
-		    if (c == "GR") {
-			    c = "EL";
-		    } else if (c == "GB") {
-			    c = "UK";
-		    }
-		    for (const auto &v : VAT_RATES) {
-			    if (c == v.country) {
-				    return v.rate;
-			    }
-		    }
-		    mask.SetInvalid(idx);
-		    return 0.0;
-	    });
+	UnaryExecutor::Execute<string_t, double>(args.data[0], result, args.size(), [&](string_t country) -> optional<double> {
+		std::string c = Upper(country);
+		if (c == "GR") {
+			c = "EL";
+		} else if (c == "GB") {
+			c = "UK";
+		}
+		for (const auto &v : VAT_RATES) {
+			if (c == v.country) {
+				return v.rate;
+			}
+		}
+		return nullopt;
+	});
 }
 
 void RatesUrlFun(DataChunk &args, ExpressionState &state, Vector &result) {
