@@ -42,10 +42,10 @@ struct VatRate {
 };
 
 const VatRate VAT_RATES[] = {
-    {"AT", 20}, {"BE", 21}, {"BG", 20}, {"CY", 19}, {"CZ", 21}, {"DE", 19}, {"DK", 25},   {"EE", 24},
+    {"AT", 20}, {"BE", 21}, {"BG", 20},   {"CY", 19}, {"CZ", 21}, {"DE", 19}, {"DK", 25}, {"EE", 24},
     {"EL", 24}, {"ES", 21}, {"FI", 25.5}, {"FR", 20}, {"HR", 25}, {"HU", 27}, {"IE", 23}, {"IT", 22},
-    {"LT", 21}, {"LU", 17}, {"LV", 21}, {"MT", 18}, {"NL", 21}, {"PL", 23}, {"PT", 23},   {"RO", 21},
-    {"SE", 25}, {"SI", 22}, {"SK", 23}, {"UK", 20}, {"XI", 20},
+    {"LT", 21}, {"LU", 17}, {"LV", 21},   {"MT", 18}, {"NL", 21}, {"PL", 23}, {"PT", 23}, {"RO", 21},
+    {"SE", 25}, {"SI", 22}, {"SK", 23},   {"UK", 20}, {"XI", 20},
 };
 
 std::string Upper(const string_t &input) {
@@ -122,20 +122,21 @@ void ConvertFun(DataChunk &args, ExpressionState &state, Vector &result) {
 }
 
 void VatRateFun(DataChunk &args, ExpressionState &state, Vector &result) {
-	UnaryExecutor::Execute<string_t, double>(args.data[0], result, args.size(), [&](string_t country) -> optional<double> {
-		std::string c = Upper(country);
-		if (c == "GR") {
-			c = "EL";
-		} else if (c == "GB") {
-			c = "UK";
-		}
-		for (const auto &v : VAT_RATES) {
-			if (c == v.country) {
-				return v.rate;
-			}
-		}
-		return nullopt;
-	});
+	UnaryExecutor::Execute<string_t, double>(args.data[0], result, args.size(),
+	                                         [&](string_t country) -> optional<double> {
+		                                         std::string c = Upper(country);
+		                                         if (c == "GR") {
+			                                         c = "EL";
+		                                         } else if (c == "GB") {
+			                                         c = "UK";
+		                                         }
+		                                         for (const auto &v : VAT_RATES) {
+			                                         if (c == v.country) {
+				                                         return v.rate;
+			                                         }
+		                                         }
+		                                         return nullopt;
+	                                         });
 }
 
 void RatesUrlFun(DataChunk &args, ExpressionState &state, Vector &result) {
@@ -145,8 +146,8 @@ void RatesUrlFun(DataChunk &args, ExpressionState &state, Vector &result) {
 		    if (!ValidCode(b)) {
 			    throw InvalidInputException("unirate_rates_url: invalid currency code '%s'", base.GetString());
 		    }
-		    std::string url = "https://api.unirateapi.com/api/rates?from=" + b +
-		                      "&format=csv&api_key=" + UrlEncode(key.GetString());
+		    std::string url =
+		        "https://api.unirateapi.com/api/rates?from=" + b + "&format=csv&api_key=" + UrlEncode(key.GetString());
 		    return StringVector::AddString(result, url);
 	    });
 }
@@ -163,8 +164,10 @@ static void LoadInternal(ExtensionLoader &loader) {
 	                                       LogicalType::DOUBLE, ConvertFun));
 	loader.RegisterFunction(
 	    ScalarFunction("unirate_vat_rate", {LogicalType::VARCHAR}, LogicalType::DOUBLE, VatRateFun));
-	loader.RegisterFunction(ScalarFunction("unirate_rates_url", {LogicalType::VARCHAR, LogicalType::VARCHAR},
-	                                       LogicalType::VARCHAR, RatesUrlFun));
+	auto rates_url = ScalarFunction("unirate_rates_url", {LogicalType::VARCHAR, LogicalType::VARCHAR},
+	                                LogicalType::VARCHAR, RatesUrlFun);
+	rates_url.SetFallible(); // throws on an invalid currency code
+	loader.RegisterFunction(rates_url);
 }
 
 void UnirateExtension::Load(ExtensionLoader &loader) {
